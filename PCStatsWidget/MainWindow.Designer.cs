@@ -175,7 +175,7 @@ public partial class MainWindow
         });
         TxtFpsSource = new TextBlock
         {
-            Text = "Ekran",
+            Text = "Masaüstü",
             FontSize = 9.5,
             Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B)),
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -187,10 +187,10 @@ public partial class MainWindow
         var fpsValStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
         TxtFpsValue = new TextBlock
         {
-            Text = "60",
+            Text = "--",
             FontSize = 22,
             FontWeight = FontWeights.Bold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x00, 0xE6, 0x76))
+            Foreground = new SolidColorBrush(Color.FromRgb(0x94, 0xA3, 0xB8))
         };
         fpsValStack.Children.Add(TxtFpsValue);
         fpsValStack.Children.Add(new TextBlock
@@ -504,7 +504,7 @@ public partial class MainWindow
         var compactStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
         compactStack.Children.Add(CreateCompactLabel("FPS ", Color.FromRgb(0x94, 0xA3, 0xB8)));
-        TxtCompactFps = CreateCompactValue("60", Color.FromRgb(0x00, 0xE6, 0x76));
+        TxtCompactFps = CreateCompactValue("--", Color.FromRgb(0x94, 0xA3, 0xB8));
         compactStack.Children.Add(TxtCompactFps);
         compactStack.Children.Add(CreateCompactSeparator());
 
@@ -559,6 +559,30 @@ public partial class MainWindow
 
     private static ProgressBar CreateMetricProgressBar(Color fgColor)
     {
+        var template = new ControlTemplate(typeof(ProgressBar));
+        var rootGrid = new FrameworkElementFactory(typeof(Grid));
+        rootGrid.SetValue(SnapsToDevicePixelsProperty, true);
+
+        var bgBorder = new FrameworkElementFactory(typeof(Border));
+        bgBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        bgBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(2.5));
+        rootGrid.AppendChild(bgBorder);
+
+        var trackBorder = new FrameworkElementFactory(typeof(Border), "PART_Track");
+        trackBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(2.5));
+        rootGrid.AppendChild(trackBorder);
+
+        var indicatorDecorator = new FrameworkElementFactory(typeof(Decorator), "PART_Indicator");
+        indicatorDecorator.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Left);
+
+        var indicatorBorder = new FrameworkElementFactory(typeof(Border));
+        indicatorBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.ForegroundProperty));
+        indicatorBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(2.5));
+        indicatorDecorator.AppendChild(indicatorBorder);
+
+        rootGrid.AppendChild(indicatorDecorator);
+        template.VisualTree = rootGrid;
+
         return new ProgressBar
         {
             Height = 5,
@@ -568,12 +592,33 @@ public partial class MainWindow
             Background = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
             Foreground = new SolidColorBrush(fgColor),
             BorderThickness = new Thickness(0),
-            Margin = new Thickness(0, 6, 0, 0)
+            Margin = new Thickness(0, 6, 0, 0),
+            Template = template
         };
     }
 
     private static Button CreateHeaderButton(string content, string tooltip, RoutedEventHandler onClick)
     {
+        var template = new ControlTemplate(typeof(Button));
+        var btnBorder = new FrameworkElementFactory(typeof(Border), "btnBorder");
+        btnBorder.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        btnBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+        btnBorder.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        btnBorder.AppendChild(presenter);
+        template.VisualTree = btnBorder;
+
+        var hoverTrigger = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), "btnBorder"));
+        template.Triggers.Add(hoverTrigger);
+
+        var pressTrigger = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
+        pressTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), "btnBorder"));
+        template.Triggers.Add(pressTrigger);
+
         var btn = new Button
         {
             Content = content,
@@ -584,7 +629,8 @@ public partial class MainWindow
             Padding = new Thickness(6, 3, 6, 3),
             Margin = new Thickness(3, 0, 0, 0),
             FontSize = 11,
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Template = template
         };
         btn.Click += onClick;
         return btn;

@@ -22,9 +22,11 @@ public sealed class NetworkMonitorService
 
     public NetworkMonitorService()
     {
-        TryGetTotalBytes(out _lastBytesReceived, out _lastBytesSent);
-        _lastTimestamp = Stopwatch.GetTimestamp();
-        _initialized = true;
+        if (TryGetTotalBytes(out _lastBytesReceived, out _lastBytesSent))
+        {
+            _lastTimestamp = Stopwatch.GetTimestamp();
+            _initialized = true;
+        }
     }
 
     public NetworkSnapshot ReadSnapshot()
@@ -87,7 +89,20 @@ public sealed class NetworkMonitorService
                     ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel)
                     continue;
 
-                IPv4InterfaceStatistics stats = ni.GetIPv4Statistics();
+                // Sanal köprüleri (Hyper-V, WSL, VMware, VirtualBox) çift saymamak için filtrele
+                string desc = ni.Description ?? "";
+                string name = ni.Name ?? "";
+                if (desc.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("VMware", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("VirtualBox", StringComparison.OrdinalIgnoreCase) ||
+                    desc.Contains("Wintun", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("vEthernet", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // GetIPStatistics hem IPv4 hem IPv6 trafiğini kapsar (Görev Yöneticisi ile birebir uyumlu)
+                IPInterfaceStatistics stats = ni.GetIPStatistics();
                 totalRx += stats.BytesReceived;
                 totalTx += stats.BytesSent;
             }

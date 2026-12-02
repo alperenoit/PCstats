@@ -62,7 +62,7 @@ public partial class MainWindow : Window
 
         _metricsTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(750)
+            Interval = TimeSpan.FromMilliseconds(500)
         };
         _metricsTimer.Tick += MetricsTimer_Tick;
 
@@ -144,23 +144,33 @@ public partial class MainWindow : Window
         try
         {
             // Arka plan iş parçacığında donanım sensörlerini, ağ hızını ve FPS'i oku
-            var (hw, net, fps, fpsSource) = await Task.Run(() =>
+            var (hw, net, fpsSnap) = await Task.Run(() =>
             {
                 var snapshot = _hardwareService.ReadSnapshot();
                 var netSnapshot = _networkService.ReadSnapshot();
-                int currentFps = _fpsService.GetCurrentFps();
-                string src = _fpsService.FpsSource;
-                return (snapshot, netSnapshot, currentFps, src);
+                var currentFps = _fpsService.ReadSnapshot();
+                return (snapshot, netSnapshot, currentFps);
             });
 
             // 1. FPS Güncellemesi
-            TxtFpsValue.Text = fps.ToString();
-            TxtFpsSource.Text = fpsSource;
-            TxtCompactFps.Text = fps.ToString();
+            TxtFpsSource.Text = fpsSnap.SourceName;
+            if (fpsSnap.HasActive3D)
+            {
+                string fpsText = fpsSnap.Fps.ToString();
+                TxtFpsValue.Text = fpsText;
+                TxtCompactFps.Text = fpsText;
 
-            var fpsBrush = fps >= 55 ? BrushGood : (fps >= 30 ? BrushWarning : BrushDanger);
-            TxtFpsValue.Foreground = fpsBrush;
-            TxtCompactFps.Foreground = fpsBrush;
+                var fpsBrush = fpsSnap.Fps >= 55 ? BrushGood : (fpsSnap.Fps >= 30 ? BrushWarning : BrushDanger);
+                TxtFpsValue.Foreground = fpsBrush;
+                TxtCompactFps.Foreground = fpsBrush;
+            }
+            else
+            {
+                TxtFpsValue.Text = "--";
+                TxtCompactFps.Text = "--";
+                TxtFpsValue.Foreground = BrushMuted;
+                TxtCompactFps.Foreground = BrushMuted;
+            }
 
             // 2. CPU Güncellemesi
             TxtCpuName.Text = hw.CpuName;
@@ -271,6 +281,17 @@ public partial class MainWindow : Window
             CompactPanel.Visibility = Visibility.Collapsed;
             DetailedPanel.Visibility = Visibility.Visible;
         }
+
+        // Boyut değiştiğinde pencerenin ekran dışına taşmasını önle
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            double maxLeft = Math.Max(0, SystemParameters.WorkArea.Width - ActualWidth - 8);
+            double maxTop = Math.Max(0, SystemParameters.WorkArea.Height - ActualHeight - 8);
+            if (Left > maxLeft) Left = maxLeft;
+            if (Left < 0) Left = 8;
+            if (Top > maxTop) Top = maxTop;
+            if (Top < 0) Top = 8;
+        }));
     }
 
     private void ToggleVisibility()
